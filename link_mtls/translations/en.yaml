@@ -1,0 +1,13 @@
+configuration:
+  download_host:
+    name: Download address
+    description: >-
+      Host name or IP address phones use to reach Home Assistant on your home network, for the QR code.
+      Leave empty to use the host's own LAN address.
+  log_level:
+    name: Log level
+    description: How much the add-on writes to its log. Passwords and keys are never logged.
+network:
+  8765/tcp: >-
+    One-time certificate downloads, home network only. Never forward this port on your router. Turn it off
+    to disable QR-code downloads.

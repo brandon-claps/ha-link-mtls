@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home Assistant Link mTLS Certificates</title>
+<link rel="stylesheet" href="static/style.css">
+<script src="static/app.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Home Assistant Link mTLS Certificates</h1>
+    <p class="muted">Client certificates for remote access through Home Assistant Link. At home, nothing changes:
+      the local address never asks for a certificate.</p>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <!-- 1. CA -->
+  <section class="card" id="setup" hidden>
+    <h2>1. Set up your certificate authority (CA)</h2>
+    <p>The CA signs one certificate per device. Home Assistant will accept remote connections only from devices
+      holding one of them. Its private key stays in this add-on, encrypted with a passphrase only you know.</p>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" class="tab active" data-tab="create">Create a new CA</button>
+      <button type="button" role="tab" class="tab" data-tab="import">Import an existing CA</button>
+    </div>
+    <form id="form-create" data-panel="create">
+      <label>Key type
+        <select name="key_type">
+          <option value="rsa8192">RSA 8192 (recommended)</option>
+          <option value="p384">P-384 (faster to make)</option>
+        </select>
+      </label>
+      <p class="hint">RSA 8192 and P-384 both work on iPhone, iPad and Mac. P-256 is advised against, and
+        post-quantum keys (ML-DSA) don't work on Apple devices yet. Making an RSA 8192 key can take a few minutes
+        on a Raspberry Pi.</p>
+      <label>Name <input name="name" value="Home Assistant Link CA" maxlength="64" required></label>
+      <label>Valid for (days) <input name="days" type="number" min="30" max="7300" value="1825" required></label>
+      <div class="pp">
+        <div class="pp-mode">
+          <label class="check"><input type="radio" name="pp_mode" value="type" checked> Type my own</label>
+          <label class="check"><input type="radio" name="pp_mode" value="gen"> Generate one for me</label>
+        </div>
+        <div class="pp-type">
+          <label>CA passphrase (12+ characters)
+            <input name="passphrase" type="password" minlength="12" autocomplete="new-password" required></label>
+          <label>Repeat it
+            <input name="passphrase2" type="password" minlength="12" autocomplete="new-password" required></label>
+        </div>
+        <div class="pp-gen" hidden>
+          <p class="password pp-value"></p>
+          <button type="button" class="pp-copy">Copy</button><button type="button" class="pp-again">Make another</button>
+          <label class="check"><input name="pp_saved" type="checkbox"> I saved it in my password manager</label>
+        </div>
+        <details class="why"><summary>Why save it?</summary>
+          <p>You'll need this passphrase every time you issue or renew a certificate. It isn't stored anywhere, so
+            nobody can recover it, and the copy of the CA in your backups is useless without it. If it's lost, the
+            only way forward is Revoke all: a new CA, and importing a new certificate on every device. Save it in
+            your password manager now.</p>
+          <p>The passwords shown for each device are different: you type them once while importing, then you can
+            forget them.</p>
+        </details>
+      </div>
+      <button type="submit" class="primary">Create CA</button>
+    </form>
+    <form id="form-import" data-panel="import" hidden>
+      <p class="hint">For a CA made by hand, for example with the community guide's OpenSSL commands. You need its
+        <code>ca.crt</code> and its encrypted <code>ca.key</code>. The key is decrypted here, then stored encrypted
+        with the passphrase below.</p>
+      <label>CA certificate (ca.crt) <input name="cert" type="file" accept=".crt,.pem,.cer" required></label>
+      <label>CA private key (ca.key) <input name="key" type="file" accept=".key,.pem" required></label>
+      <label>Passphrase of that key
+        <input name="key_passphrase" type="password" autocomplete="off"></label>
+      <label class="check"><input name="same" type="checkbox" checked> Keep using the same passphrase</label>
+      <div class="new-pass" hidden>
+      <div class="pp">
+        <div class="pp-mode">
+          <label class="check"><input type="radio" name="pp_mode" value="type" checked> Type my own</label>
+          <label class="check"><input type="radio" name="pp_mode" value="gen"> Generate one for me</label>
+        </div>
+        <div class="pp-type">
+          <label>New CA passphrase (12+ characters)
+            <input name="passphrase" type="password" minlength="12" autocomplete="new-password"></label>
+          <label>Repeat it
+            <input name="passphrase2" type="password" minlength="12" autocomplete="new-password"></label>
+        </div>
+        <div class="pp-gen" hidden>
+          <p class="password pp-value"></p>
+          <button type="button" class="pp-copy">Copy</button><button type="button" class="pp-again">Make another</button>
+          <label class="check"><input name="pp_saved" type="checkbox"> I saved it in my password manager</label>
+        </div>
+        <details class="why"><summary>Why save it?</summary>
+          <p>You'll need this passphrase every time you issue or renew a certificate. It isn't stored anywhere, so
+            nobody can recover it, and the copy of the CA in your backups is useless without it. If it's lost, the
+            only way forward is Revoke all: a new CA, and importing a new certificate on every device. Save it in
+            your password manager now.</p>
+          <p>The passwords shown for each device are different: you type them once while importing, then you can
+            forget them.</p>
+        </details>
+      </div>
+      </div>
+      <button type="submit" class="primary">Import CA</button>
+    </form>
+  </section>
+
+  <section class="card" id="ca" hidden>
+    <h2>Certificate authority</h2>
+    <dl class="facts">
+      <dt>Name</dt><dd id="ca-name"></dd>
+      <dt>Key type</dt><dd id="ca-type"></dd>
+      <dt>Expires</dt><dd id="ca-expiry"></dd>
+      <dt>In Home Assistant</dt><dd id="ca-installed"></dd>
+    </dl>
+    <div id="ca-warning" class="banner warn" hidden></div>
+    <div id="ca-snooze"></div>
+  </section>
+
+  <!-- 2. Devices -->
+  <section class="card" id="devices" hidden>
+    <h2>Devices</h2>
+    <p class="muted">Phones, tablets and computers registered with the Home Assistant app are listed here. Tick
+      the ones that should work away from home and issue their certificates. A device without one still works
+      at home. Home Assistant doesn't record which certificate a remote connection used, so this shows what's
+      issued, not who's connected.</p>
+    <p id="app-devices-error" class="hint" hidden></p>
+    <table>
+      <thead><tr><th></th><th>Device</th><th>Certificate</th><th></th></tr></thead>
+      <tbody id="device-rows"></tbody>
+    </table>
+    <p id="no-devices" class="muted" hidden>No devices yet. Install the Home Assistant app on a phone and sign in,
+      or add a device by name below.</p>
+
+    <form id="form-issue">
+      <h3>Issue or renew certificates</h3>
+      <p id="issue-selection" class="muted">Tick devices above.</p>
+      <label>Other device (optional)
+        <input name="other" placeholder="Work laptop" maxlength="64"></label>
+      <p class="hint">For something without the Home Assistant app, such as a laptop's browser. The name is shown
+        when a browser asks which certificate to use.</p>
+      <label>Valid for
+        <select name="valid">
+          <option value="365">1 year</option>
+          <option value="730" selected>2 years</option>
+          <option value="1095">3 years</option>
+          <option value="1825">5 years (the most)</option>
+          <option value="custom">A number of days…</option>
+        </select>
+      </label>
+      <label class="custom-days" hidden>Days <input name="days" type="number" min="1" max="1825" value="730"></label>
+      <p class="hint" id="validity-hint"></p>
+      <label>CA passphrase <input name="passphrase" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="primary" id="issue-button">Issue certificates</button>
+      <p class="hint">Renewing gives a device a new certificate. The old one keeps working until it expires (Home
+        Assistant can't switch off a single certificate; Revoke all can switch off all of them).</p>
+    </form>
+
+    <details>
+      <summary>Reminders</summary>
+      <form id="form-remind">
+        <p>Home Assistant shows a notification every day, starting this many days before a device's certificate
+          expires, until it's renewed. Snooze one from the list above. The CA's reminder starts 90 days ahead.</p>
+        <label>Start reminding (days before expiry)
+          <input name="remind_days" type="number" min="7" max="120" value="30" required></label>
+        <button type="submit">Save</button>
+      </form>
+    </details>
+    <details>
+      <summary>List a certificate made elsewhere</summary>
+      <form id="form-register">
+        <p class="hint">For certificates this CA signed before it was imported, so they're listed and you get expiry
+          reminders. Give the device's public certificate (<code>.crt</code>), never its <code>.key</code> or
+          <code>.p12</code>.</p>
+        <label>Certificate (.crt or .pem) <input name="file" type="file" accept=".crt,.pem,.cer" required></label>
+        <button type="submit">Add to list</button>
+      </form>
+    </details>
+  </section>
+
+  <!-- 3. HA settings -->
+  <section class="card" id="http" hidden>
+    <h2>Require certificates for remote access</h2>
+    <div id="http-body"></div>
+  </section>
+
+  <!-- 4. Revoke all -->
+  <section class="card danger" id="revoke" hidden>
+    <h2>Revoke all</h2>
+    <p>Home Assistant can't block a single certificate. If a device is lost, make a new CA and new certificates
+      for the devices you keep. Every old certificate stops working when Home Assistant restarts.</p>
+    <details>
+      <summary>Make a new CA and re-issue</summary>
+      <form id="form-revoke">
+        <fieldset><legend>Devices to keep</legend><div id="keep-list"></div></fieldset>
+        <label>Key type
+          <select name="key_type">
+            <option value="rsa8192">RSA 8192 (recommended)</option>
+            <option value="p384">P-384</option>
+          </select>
+        </label>
+        <label>CA name <input name="name" value="Home Assistant Link CA" maxlength="64" required></label>
+        <label>CA valid for (days) <input name="ca_days" type="number" min="30" max="7300" value="1825" required></label>
+        <label>Device certificates valid for (days) <input name="device_days" type="number" min="1" max="1825" value="730" required></label>
+        <label>Current CA passphrase
+          <input name="old_passphrase" type="password" autocomplete="off"></label>
+        <p class="hint">Leave it empty only if you've lost it.</p>
+        <div class="pp">
+        <div class="pp-mode">
+          <label class="check"><input type="radio" name="pp_mode" value="type" checked> Type my own</label>
+          <label class="check"><input type="radio" name="pp_mode" value="gen"> Generate one for me</label>
+        </div>
+        <div class="pp-type">
+          <label>New CA passphrase (12+ characters)
+            <input name="passphrase" type="password" minlength="12" autocomplete="new-password" required></label>
+          <label>Repeat it
+            <input name="passphrase2" type="password" minlength="12" autocomplete="new-password" required></label>
+        </div>
+        <div class="pp-gen" hidden>
+          <p class="password pp-value"></p>
+          <button type="button" class="pp-copy">Copy</button><button type="button" class="pp-again">Make another</button>
+          <label class="check"><input name="pp_saved" type="checkbox"> I saved it in my password manager</label>
+        </div>
+        <details class="why"><summary>Why save it?</summary>
+          <p>You'll need this passphrase every time you issue or renew a certificate. It isn't stored anywhere, so
+            nobody can recover it, and the copy of the CA in your backups is useless without it. If it's lost, the
+            only way forward is Revoke all: a new CA, and importing a new certificate on every device. Save it in
+            your password manager now.</p>
+          <p>The passwords shown for each device are different: you type them once while importing, then you can
+            forget them.</p>
+        </details>
+      </div>
+        <button type="submit" class="danger">Revoke all and re-issue</button>
+      </form>
+    </details>
+  </section>
+
+  <section class="card" id="history" hidden>
+    <details>
+      <summary>History</summary>
+      <table><tbody id="history-rows"></tbody></table>
+    </details>
+  </section>
+
+  <footer class="muted">Based on the community <a href="https://skarvall.github.io/ha-link-mtls-guide/" target="_blank" rel="noopener noreferrer">HA Link mTLS guide</a>.</footer>
+</main>
+
+<!-- Results: passwords and QR codes, shown once -->
+<dialog id="result">
+  <div id="result-body"></div>
+  <form method="dialog"><button class="primary" id="result-close">I've saved the password(s); close</button></form>
+</dialog>
+
+<dialog id="ask">
+  <form method="dialog">
+    <p id="ask-text" class="ask-text"></p>
+    <div class="row-buttons"><button id="ask-cancel" value="cancel" class="secondary">Cancel</button><button id="ask-ok" value="ok" class="primary">Continue</button></div>
+  </form>
+</dialog>
+<dialog id="busy"><p id="busy-text">Working…</p><div class="spinner"></div></dialog>
+
+<template id="tpl-issued">
+  <article class="issued">
+    <h3 class="i-name"></h3>
+    <p>Password (shown once; type the 12 digits on the device, without the spaces, then you can forget it):</p>
+    <p class="password"></p>
+    <button type="button" class="pw-copy">Copy password</button>
+    <div class="qr-row">
+      <div class="qr"></div>
+      <div>
+        <p>On another device, scan this with its camera. On this device, tap the link; it opens in Safari:</p>
+        <p><a class="url" target="_blank" rel="noopener noreferrer"></a></p>
+        <button type="button" class="url-copy">Copy link</button>
+        <p class="hint">The link works only on your home network, for 15 minutes. Each download works once.
+          If tapping it doesn't open Safari, copy it and paste it into Safari's address bar.</p>
+      </div>
+    </div>
+    <details><summary>What happens on the phone</summary>
+      <ol>
+        <li>On the home Wi-Fi, scan the code with the phone's camera, or, on the phone that's showing this,
+          tap the link. A page opens in Safari.</li>
+        <li><b>Home Assistant app:</b> tap "Download for the Home Assistant app", unzip it in Files → Downloads,
+          then in the app: Settings → Companion app → your server → Client Certificate → Import, and type the
+          password above.</li>
+        <li><b>Safari (optional):</b> tap "Install for Safari", then Settings → Profile Downloaded → Install.
+          "Not Signed" is normal.</li>
+        <li><b>Mac browsers:</b> open the link on the Mac and double-click the .p12 to add it to Keychain Access.</li>
+        <li>Test on mobile data: the remote address should ask for the certificate, then show the login page.</li>
+      </ol>
+    </details>
+  </article>
+</template>
+</body>
+</html>

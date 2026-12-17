@@ -1,0 +1,30 @@
+name: Home Assistant Link mTLS Certificates
+version: "0.2.10"
+slug: link_mtls
+description: >-
+  Client certificates (mTLS) for Home Assistant Link remote access: make a CA, issue a certificate per
+  device, hand it to the phone on your home network, and get reminded before anything expires.
+url: https://github.com/brandon-claps/ha-link-mtls
+arch:
+  - aarch64
+  - amd64
+homeassistant: "2026.12.0"
+init: false
+stage: experimental
+ingress: true
+panel_icon: mdi:certificate
+panel_title: Link Certificates
+hassio_api: true
+homeassistant_api: true
+tmpfs: true
+map:
+  - type: homeassistant_config
+    read_only: false
+    path: /homeassistant
+ports:
+  8765/tcp: 8765
+options:
+  log_level: info
+schema:
+  download_host: "str?"
+  log_level: list(debug|info|warning|error)
