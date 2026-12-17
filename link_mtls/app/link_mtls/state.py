@@ -5,6 +5,8 @@ Nothing secret is stored in clear: the CA key is sealed (keystore.py), device ke
 
 from __future__ import annotations
 
+import contextlib
+import copy
 import json
 import os
 import re
@@ -33,6 +35,7 @@ class State:
     def __init__(self, path: Path):
         self.path = Path(path)
         self.lock = threading.RLock()
+        self._batch = 0  # inside batch(): saves wait for the end
         self.data: dict[str, Any] = {
             "version": VERSION,
             "ca": None,  # {"cert_pem", "key": sealed blob, "created"}
@@ -51,6 +54,8 @@ class State:
 
     def save(self) -> None:
         with self.lock:
+            if self._batch:
+                return  # batch() saves once at the end
             tmp = self.path.with_suffix(".tmp")
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w") as f:
@@ -58,6 +63,30 @@ class State:
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp, self.path)
+
+    @contextlib.contextmanager
+    def batch(self):
+        """Several changes saved as one write: all of them land on disk, or none do.
+
+        If anything inside fails, or the final save does, the document goes back to how it was.
+        No awaiting inside: the lock is held throughout.
+        """
+        with self.lock:
+            before = copy.deepcopy(self.data)
+            self._batch += 1
+            try:
+                yield
+            except BaseException:
+                self._batch -= 1
+                self.data = before
+                raise
+            self._batch -= 1
+            try:
+                self.save()
+            except BaseException:
+                if not self._batch:
+                    self.data = before
+                raise
 
     # CA ---------------------------------------------------------------------------------------
 
@@ -202,6 +231,30 @@ class State:
         with self.lock:
             self.data["snooze"][fingerprint] = until_iso
             self.save()
+
+    def prune_snoozes(self) -> int:
+        """Drop snoozes for certificates that are gone (renewed, removed, revoked). Returns how many."""
+        with self.lock:
+            live = {d["fingerprint"] for d in self.devices()}
+            ca = self.ca_cert()
+            if ca is not None:
+                live.add(crypto.cert_info(ca).fingerprint_sha256)
+            stale = [fp for fp in self.data["snooze"] if fp not in live]
+            for fp in stale:
+                del self.data["snooze"][fp]
+            if stale:
+                self.save()
+            return len(stale)
+
+    def prune_home_only(self, app_device_ids: set[str]) -> int:
+        """Drop "home only" marks for Home Assistant app devices that no longer exist. Returns how many."""
+        with self.lock:
+            keep = [i for i in self.data["home_only"] if i in app_device_ids]
+            gone = len(self.data["home_only"]) - len(keep)
+            if gone:
+                self.data["home_only"] = keep
+                self.save()
+            return gone
 
     def set_reminder_open(self, nid: str, when_iso: str | None) -> None:
         with self.lock:

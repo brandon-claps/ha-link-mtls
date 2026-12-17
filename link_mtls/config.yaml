@@ -1,5 +1,5 @@
 name: Home Assistant Link mTLS Certificates
-version: "0.2.10"
+version: "0.2.11"
 slug: link_mtls
 description: >-
   Client certificates (mTLS) for Home Assistant Link remote access: make a CA, issue a certificate per

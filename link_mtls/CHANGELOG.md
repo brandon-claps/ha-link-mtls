@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.11
+
+- The expiry sensors come back within a minute after Home Assistant restarts (it used to take up to 10).
+- Issuing several certificates, and Revoke all, now save everything in one write: if saving fails, nothing
+  changes, instead of some devices getting a certificate and others not.
+- Snoozes for certificates that no longer exist, and "home only" marks for devices removed from Home
+  Assistant, are cleaned up.
+
 ## 0.2.10
 
 - Removed settings from config.yaml that only repeated Home Assistant's defaults (no change in behaviour).

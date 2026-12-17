@@ -171,8 +171,13 @@ if it's the add-on's, so a self-served HTTPS address stops asking for certificat
   the same device) dismisses it for good.
 - No phone push: reminders stay inside Home Assistant, where the fix is.
 - Sensor states: `sensor.link_mtls_ca_expires` and `sensor.link_mtls_<device>_expires`
-  (`device_class: timestamp`), re-posted every 10 minutes because API-posted states don't survive a Core
-  restart. A renewed certificate keeps the same sensor.
+  (`device_class: timestamp`), re-posted every 10 minutes. API-posted states don't survive a Core restart, so
+  every minute the add-on also checks that one of them still exists and re-posts them all if not. A renewed
+  certificate keeps the same sensor.
+- Batches are all-or-nothing: issuing several certificates, and Revoke all, record everything in one state
+  write (`State.batch()`); if that write fails, the in-memory state goes back and no download is offered.
+- Stale records are cleaned up: snoozes for certificates no longer active (on each check), and "home only"
+  marks for Home Assistant app devices that no longer exist (when the device list is read and isn't empty).
 
 ## Devices and issuing
 - The Devices section lists the phones/tablets/Macs registered through the Home Assistant app

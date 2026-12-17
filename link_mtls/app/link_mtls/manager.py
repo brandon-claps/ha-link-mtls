@@ -115,6 +115,8 @@ class Manager:
             return cached[1], cached[2]
         try:
             devices, error = await self.ha.app_devices(), None
+            if devices:  # an empty list can just mean the app integration hasn't loaded yet
+                self.state.prune_home_only({d["id"] for d in devices})
         except HAError as err:
             _LOGGER.warning("Couldn't list the Home Assistant app's devices: %s", err)
             devices, error = (cached[1] if cached else []), str(err)
@@ -394,11 +396,15 @@ class Manager:
             ca, ca_key = await self._unlock(passphrase)
             prepared = [await self._prepare_device(ca, ca_key, name, days, ha_id) for name, ha_id in clean]
             del ca_key
-            issued = []
-            for prep in prepared:
-                renewing = bool(self.state.renewal_targets(prep["label"], prep["ha_device_id"]))
-                issued.append(await self._commit_device(prep))
-                self.log("renewed" if renewing else "issued", prep["label"], f"until {issued[-1]['not_after'][:10]}")
+            # All the certificates are recorded in one write, or none are: never half a batch.
+            with self.state.batch():
+                recorded = []
+                for prep in prepared:
+                    renewing = bool(self.state.renewal_targets(prep["label"], prep["ha_device_id"]))
+                    dev = self._record_device(prep)
+                    self.log("renewed" if renewing else "issued", prep["label"], f"until {dev['not_after'][:10]}")
+                    recorded.append(dev)
+            issued = [await self._deliver(prep, dev) for prep, dev in zip(prepared, recorded)]
         return {"issued": issued}
 
     async def _prepare_device(self, ca, ca_key, label: str, days: int, ha_device_id: str | None = None) -> dict:
@@ -411,11 +417,16 @@ class Manager:
         return {"label": label, "cert": cert, "password": password, "p12": p12, "filename": filename,
                 "zip": crypto.zip_p12(p12, f"{filename}.p12"), "ha_device_id": ha_device_id}
 
-    async def _commit_device(self, prep: dict) -> dict:
-        label, password = prep["label"], prep["password"]
+    def _record_device(self, prep: dict) -> dict:
+        """Write one prepared certificate to the state (call inside state.batch())."""
         dev = self.state.add_device(prep["cert"], "issued", utcnow().isoformat(), prep.get("ha_device_id"))
         if dev.get("ha_device_id"):
             self.state.set_home_only(dev["ha_device_id"], False)
+        return dev
+
+    async def _deliver(self, prep: dict, dev: dict) -> dict:
+        """The one-time download and what the panel shows, for a certificate already recorded."""
+        label, password = prep["label"], prep["password"]
         token = self.downloads.add(dev["id"], label, prep["filename"], prep["p12"], prep["zip"])
         base = await self.download_base()
         return {
@@ -514,12 +525,14 @@ class Manager:
                 await self._prepare_device(cert, key, d["name"], device_days, d.get("ha_device_id")) for d in keep
             ]
             del key
-            # Commit: from here on only local writes.
-            self.state.retire_all("revoked")
+            # Commit: from here on only local writes. The new CA and every certificate land in one write.
+            with self.state.batch():
+                self.state.retire_all("revoked")
+                self.state.set_ca(cert, sealed, utcnow().isoformat())
+                recorded = [self._record_device(p) for p in prepared]
             self.downloads.clear()
-            self.state.set_ca(cert, sealed, utcnow().isoformat())
             self.write_ca_file()
-            issued = [await self._commit_device(p) for p in prepared]
+            issued = [await self._deliver(p, d) for p, d in zip(prepared, recorded)]
         self.log("revoked_all", crypto.cert_info(cert).subject_cn, f"re-issued {len(issued)}")
         return {"ca": crypto.cert_info(cert).subject_cn, "issued": issued, "restart_needed": await self._ha_uses_ca_file()}
 

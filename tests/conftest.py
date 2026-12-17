@@ -44,6 +44,7 @@ class FakeHA:
             "default": {"server_port": 8123},
         }
         self.ws_fails = False
+        self.states_fail = False
 
     async def lan_addresses(self):
         return ["192.168.1.10"]
@@ -59,6 +60,11 @@ class FakeHA:
 
     async def set_state(self, entity_id, state, attributes):
         self.states[entity_id] = (state, attributes)
+
+    async def has_state(self, entity_id):
+        if self.states_fail:
+            raise HAError("Home Assistant is starting", "http_502")
+        return entity_id in self.states
 
     async def restart_core(self):
         self.restarts += 1

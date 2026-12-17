@@ -17,6 +17,8 @@ _LOGGER = logging.getLogger(__name__)
 CA_REMIND_DAYS = 90  # a new CA means re-issuing every device, so start earlier
 REPEAT_FROM_HOUR = 9  # repeats come once per local day, not before 9:00 in Home Assistant's time zone
 CHECK_EVERY = dt.timedelta(minutes=10)
+# Sensors set from outside Home Assistant vanish when it restarts. Look for that this often, and put them back.
+SENSOR_PROBE_EVERY = dt.timedelta(minutes=1)
 
 
 def window_for(kind: str, remind_days: int) -> int:
@@ -132,6 +134,7 @@ class Reminders:
             return await self._check(now or utcnow())
 
     async def _check(self, now: dt.datetime) -> list[str]:
+        self.state.prune_snoozes()
         remind_days = int(self.state.data["settings"]["remind_days"])
         open_ = dict(self.state.data["reminders_open"])
         due, sent = set(), []
@@ -193,11 +196,31 @@ class Reminders:
                 pass
         self._published = current
 
+    async def restore_sensors(self, now: dt.datetime | None = None) -> bool:
+        """If Home Assistant lost the sensors (it restarted), publish them again. Returns whether it did."""
+        async with self._lock:
+            if not self._published:
+                return False
+            try:
+                if await self.ha.has_state(min(self._published)):
+                    return False
+            except HAError:
+                return False  # Home Assistant is still starting: try again next time
+            _LOGGER.info("Home Assistant restarted; publishing the expiry sensors again")
+            await self.publish_sensors(now or utcnow())
+            return True
+
     async def run_forever(self) -> None:
         await self.dismiss_legacy()
+        loop = asyncio.get_running_loop()
+        next_check = loop.time()
         while True:
             try:
-                await self.check()
+                if loop.time() >= next_check:
+                    next_check = loop.time() + CHECK_EVERY.total_seconds()
+                    await self.check()
+                else:
+                    await self.restore_sensors()
             except Exception:  # noqa: BLE001 - keep reminding even after a surprise
                 _LOGGER.exception("Reminder check failed")
-            await asyncio.sleep(CHECK_EVERY.total_seconds())
+            await asyncio.sleep(SENSOR_PROBE_EVERY.total_seconds())

@@ -1,6 +1,6 @@
 # Home Assistant Link mTLS Certificates
 
-[![Version](https://img.shields.io/badge/version-0.2.10-blue)](link_mtls/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.11-blue)](link_mtls/CHANGELOG.md)
 [![Home Assistant 2026.12+](https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
 [![Stage: experimental](https://img.shields.io/badge/stage-experimental-orange)](#status)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -211,7 +211,7 @@ takes a fast GPU on the order of a year. Delete the files from Files after impor
 ## Status
 
 **Experimental.** Tested on a real Home Assistant 2026.12 (install, CA, issuing, the requirement, expiry sensors) and
-an iPhone import into the Home Assistant app, plus 97 automated tests. Issues and feedback welcome.
+an iPhone import into the Home Assistant app, plus 102 automated tests. Issues and feedback welcome.
 
 ## How it works
 

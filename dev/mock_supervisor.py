@@ -57,6 +57,13 @@ async def set_state(r: web.Request):
     return web.json_response({})
 
 
+async def get_state(r: web.Request):
+    entity = r.match_info["entity"]
+    if entity not in states:
+        raise web.HTTPNotFound()
+    return web.json_response({"entity_id": entity, **states[entity]})
+
+
 async def debug(_r):
     return web.json_response({"notifications": notifications, "states": states, "http": http_cfg})
 
@@ -136,6 +143,7 @@ app.router.add_get("/network/info", network_info)
 app.router.add_get("/core/api/config", lambda _r: web.json_response({"time_zone": "America/New_York"}))
 app.router.add_post("/core/api/services/{domain}/{service}", service)
 app.router.add_post("/core/api/states/{entity}", set_state)
+app.router.add_get("/core/api/states/{entity}", get_state)
 app.router.add_get("/core/websocket", websocket)
 app.router.add_get("/debug", debug)
 app.router.add_route("*", "/ingress/{tail:.*}", ingress)

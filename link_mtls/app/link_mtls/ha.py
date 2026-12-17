@@ -87,6 +87,16 @@ class HA:
             "POST", f"/core/api/states/{entity_id}", json={"state": state, "attributes": attributes}
         )
 
+    async def has_state(self, entity_id: str) -> bool:
+        """Whether Home Assistant currently has this entity (False after a restart wiped it)."""
+        try:
+            await self._request("GET", f"/core/api/states/{entity_id}")
+        except HAError as err:
+            if err.code == "http_404":
+                return False
+            raise
+        return True
+
     async def restart_core(self) -> None:
         await self.call_service("homeassistant", "restart")
 
