@@ -193,14 +193,14 @@ a.b.second{{background:#fff;color:#03a9f4;border:2px solid #03a9f4}}ol{{padding-
 @media (prefers-color-scheme:dark){{body{{background:#000;color:#eee}}.box{{background:#1c1c1e}}
 a.b.second{{background:#000}}small{{color:#999}}}}</style></head><body>
 <h1>Certificate for {label}</h1>
-<p>This lets the Home Assistant app on this device connect when you're away from home. Have the 12-digit
+<p>This lets the Home Assistant app on this device connect when you're away from home. Have the 16-digit
 password from Home Assistant's screen ready. These buttons work once, for {minutes} more minutes.</p>
 <div class="box"><h2>1. Home Assistant app</h2>
 <ol><li>Tap the button below. If asked, choose <b>Download</b>.{zip_button}</li>
 <li>Open the <b>Files</b> app → <b>Downloads</b> and tap <b>{filename}.p12.zip</b> to unzip it.</li>
 <li>Open the <b>Home Assistant</b> app → <b>Settings</b> → <b>Companion app</b> → your server →
 <b>Client Certificate</b> → <b>Import</b>.</li>
-<li>Choose <b>{filename}.p12</b> and type the 12-digit password.</li>
+<li>Choose <b>{filename}.p12</b> and type the 16-digit password.</li>
 <li>Back in <b>Files</b> → <b>Downloads</b>, delete <b>{filename}.p12.zip</b> and <b>{filename}.p12</b>. The app keeps
 its own copy, and a file left there can end up in iCloud.</li></ol></div>
 <div class="box"><h2>2. Safari (optional)</h2>
