@@ -1,5 +1,6 @@
 """Certificates and .p12 files, checked with the OpenSSL command line and a real TLS handshake."""
 
+import re
 import shutil
 import socket
 import ssl
@@ -70,7 +71,7 @@ def test_rejects_unsupported_ca_keys():
 
 def test_password_shape():
     pws = {crypto.generate_password() for _ in range(50)}
-    assert all(len(pw) == 12 and pw.isdigit() for pw in pws)
+    assert all(len(pw) == 16 and pw.isdigit() for pw in pws)
     assert len(pws) == 50
     assert any(pw.startswith("0") for pw in (crypto.generate_password() for _ in range(2000)))  # zero-padded
 
@@ -100,6 +101,10 @@ def test_p12_format_matches_openssl3_defaults(p384_ca, tmp_path):
     assert "MAC: sha256" in info
     assert "AES-256-CBC" in info and "PBKDF2" in info
     assert f"Iteration {crypto.P12_KDF_ROUNDS}" in info
+    # The MAC alone can test a password, so its rounds and the password's length decide how long guessing takes:
+    # at least 10 years for all of them at 22 billion SHA-256 a second (one RTX 4090).
+    mac_rounds = int(re.search(r"MAC: sha256, Iteration (\d+)", info)[1])
+    assert 10**crypto.PASSWORD_DIGITS * mac_rounds / 22e9 > 10 * 365 * 86400
     assert "friendlyName: Sam's iPhone" in info
     assert openssl("pkcs12", "-in", str(p12), "-noout", "-passin", "pass:wrong-password").returncode != 0
 
