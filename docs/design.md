@@ -75,10 +75,10 @@ add-on is P-256-only, has no license (so it can't be forked or adapted), and cal
 - Never written to disk. The `.p12` (and its zip) live in memory until downloaded or expired, then are
   dropped. An add-on restart drops all pending downloads; the fix is to issue again.
 - `.p12` encryption: PBES2 / PBKDF2-HMAC-SHA256 / AES-256-CBC for key and certificate, HMAC-SHA256 MAC:
-  what OpenSSL 3 does by default and what the guide tested on iOS 18+, but with 2,000,000 KDF rounds for
-  the encryption instead of OpenSSL's 2,048. The MAC stays at 2,048 rounds: `cryptography` has no setting for it.
-  The MAC alone is enough to test a password, so the extra rounds don't slow down guessing. About 0.2 s per file
-  to make or open; iOS 26 installs it (tested in the Simulator).
+  what OpenSSL 3 does by default and what the guide tested on iOS 18+. Both the encryption and the MAC use
+  OpenSSL's 2,048 rounds. `cryptography` has no setting for the MAC's rounds, and the MAC alone is enough to test
+  a password, so more rounds for the encryption wouldn't slow down guessing. 0.2.7 to 0.2.12 used 2,000,000 for
+  the encryption, which only made files slower to open.
 - Friendly name = the device label, as with `openssl pkcs12 -name`.
 - Password: 16 random digits (about 53 bits), easy to type on a phone; shown once in the panel in groups of
   four (the spaces aren't part of it). The length is what protects a copy of the file left behind (Files'

@@ -23,12 +23,13 @@ KEY_LABELS = {"rsa8192": "RSA 8192", "p384": "P-384"}
 DEFAULT_KEY_TYPE = "rsa8192"
 
 # The .p12 password is typed once on a phone, so it's digits only: 16 of them (about 53 bits). The length is what
-# keeps a copy of the file that's left behind in Files or iCloud safe. P12_KDF_ROUNDS slows down only the
-# encryption; the file's integrity check (MAC) stays at 2,048 rounds, which cryptography has no setting for, and
-# the MAC is enough to test a guess. One RTX 4090 can try roughly 10 million a second: about 30 years for every
-# 16-digit password, but only about a day for 12 digits.
+# keeps a copy of the file that's left behind in Files or iCloud safe. A guess can be tested against the file's
+# integrity check (MAC) alone, which is always 2,048 rounds: cryptography has no setting for it. One RTX 4090 can
+# try roughly 10 million a second: about 30 years for every 16-digit password, but only about a day for 12 digits.
 PASSWORD_DIGITS = 16
-P12_KDF_ROUNDS = 2_000_000
+# Rounds for the file's encryption: OpenSSL's default. More would only make the file slower to open on a phone,
+# because guessing through the MAC is already cheaper (a round here costs two SHA-256, a MAC round one).
+P12_KDF_ROUNDS = 2_048
 
 MAX_LABEL_LEN = 64
 
@@ -197,7 +198,7 @@ def generate_password() -> str:
 
 
 def build_p12(key, cert: x509.Certificate, label: str, password: str) -> bytes:
-    """Password-protected PKCS#12: OpenSSL 3's format (AES-256, SHA-256), with more rounds for the encryption."""
+    """Password-protected PKCS#12: OpenSSL 3's default format (AES-256, SHA-256)."""
     encryption = (
         serialization.PrivateFormat.PKCS12.encryption_builder()
         .kdf_rounds(P12_KDF_ROUNDS)

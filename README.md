@@ -1,6 +1,6 @@
 # Home Assistant Link mTLS Certificates
 
-[![Version](https://img.shields.io/badge/version-0.2.12-blue)](link_mtls/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.13-blue)](link_mtls/CHANGELOG.md)
 [![Home Assistant 2026.12+](https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
 [![Stage: experimental](https://img.shields.io/badge/stage-experimental-orange)](#status)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)

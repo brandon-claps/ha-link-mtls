@@ -121,7 +121,6 @@ def p384_ca():
 def fast_kdf(monkeypatch):
     """Cheaper Argon2id for tests that aren't about the KDF."""
     monkeypatch.setattr(keystore, "DEFAULT_PARAMS", {"memory_kib": 8 * 1024, "iterations": 1, "lanes": 1})
-    monkeypatch.setattr(crypto, "P12_KDF_ROUNDS", 2048)
 
 
 def utc(*a):
