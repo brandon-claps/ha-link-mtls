@@ -1,6 +1,6 @@
 # Home Assistant Link mTLS Certificates
 
-[![Version](https://img.shields.io/badge/version-0.2.11-blue)](link_mtls/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.13-blue)](link_mtls/CHANGELOG.md)
 [![Home Assistant 2026.12+](https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
 [![Stage: experimental](https://img.shields.io/badge/stage-experimental-orange)](#status)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -96,9 +96,9 @@ The **Devices** list shows every phone, tablet and Mac signed in to the Home Ass
 
 For each device, the panel then shows a **password (shown once)** and a **QR code**:
 
-<img src="docs/images/3-certificate-issued.png" alt="A new certificate: a 12-digit password with Copy password, a QR code, and a tappable download link with Copy link" width="640">
+<img src="docs/images/3-certificate-issued.png" alt="A new certificate: a 16-digit password with Copy password, a QR code, and a tappable download link with Copy link" width="640">
 
-Keep this window open until the device has its certificate. The password is 12 digits; you'll type it once on
+Keep this window open until the device has its certificate. The password is 16 digits; you'll type it once on
 the device and can forget it after.
 
 ## Step 5: Install the certificate on each phone
@@ -120,7 +120,7 @@ phone, tap the link under the QR code instead (or use **Copy link** and paste it
 > the Home Assistant app can't use. A zip lands in Files like any other download.
 
 **4. Import it into the Home Assistant app.** In the app: **Settings → Companion app → your server → Client
-Certificate → Import**. Choose the `.p12` and type the 12-digit password (or paste it, if you used **Copy
+Certificate → Import**. Choose the `.p12` and type the 16-digit password (or paste it, if you used **Copy
 password**).
 
 **5. Clean up.** Back in **Files → Downloads**, delete the `.zip` and the `.p12`. The app keeps its own copy.
@@ -197,16 +197,17 @@ router port), that route isn't protected by this.
 **Where's the CA's private key?**
 In the add-on's own storage, encrypted with your passphrase (Argon2id + AES-256-GCM). It's in your Home
 Assistant backups, but only in that encrypted form. Device keys and `.p12` files are never written to disk, and
-the 12-digit passwords are shown once and never stored.
+the 16-digit passwords are shown once and never stored.
 
 **Can someone on my Wi-Fi grab a certificate?**
 Only in the 15 minutes after you issue it, only once, and they'd still need the password shown on your screen.
 The download server refuses anything that doesn't come from your local network, including requests through Home
 Assistant Link.
 
-**Is a 12-digit password enough?**
-It only protects the downloaded file. Each guess costs 2,000,000 rounds of key derivation, so trying them all
-takes a fast GPU on the order of a year. Delete the files from Files after importing anyway.
+**Is a 16-digit password enough?**
+It only protects the downloaded file. Trying every 16-digit password takes one high-end graphics card (an RTX
+4090) about 30 years. Delete the files from Files after importing anyway. Versions 0.2.7 to 0.2.11 used 12
+digits, which takes about a day, so delete any files left over from those.
 
 ## Status
 

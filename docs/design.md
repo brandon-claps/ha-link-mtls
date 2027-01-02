@@ -75,15 +75,20 @@ add-on is P-256-only, has no license (so it can't be forked or adapted), and cal
 - Never written to disk. The `.p12` (and its zip) live in memory until downloaded or expired, then are
   dropped. An add-on restart drops all pending downloads; the fix is to issue again.
 - `.p12` encryption: PBES2 / PBKDF2-HMAC-SHA256 / AES-256-CBC for key and certificate, HMAC-SHA256 MAC:
-  what OpenSSL 3 does by default and what the guide tested on iOS 18+, but with 2,000,000 KDF rounds instead
-  of OpenSSL's 2,048: with a short password, the round count is what protects a copy of the file left behind
-  (Files' Downloads folder usually syncs to iCloud). About 0.2 s per file to make or open; iOS 26 installs it
-  (tested in the Simulator).
+  what OpenSSL 3 does by default and what the guide tested on iOS 18+. Both the encryption and the MAC use
+  OpenSSL's 2,048 rounds. `cryptography` has no setting for the MAC's rounds, and the MAC alone is enough to test
+  a password, so more rounds for the encryption wouldn't slow down guessing. 0.2.7 to 0.2.12 used 2,000,000 for
+  the encryption, which only made files slower to open.
 - Friendly name = the device label, as with `openssl pkcs12 -name`.
-- Password: 12 random digits (about 40 bits), easy to type on a phone; shown once in the panel in groups of
-  four (the spaces aren't part of it). With 2,000,000 rounds, trying them all takes one high-end GPU on the
-  order of a year or more. Generated with `secrets`, never stored or logged. The phone page says to delete the
-  downloaded files after importing. (Changed in 0.2.7 from 20 characters, which were hard to type.)
+- Password: 16 random digits (about 53 bits), easy to type on a phone; shown once in the panel in groups of
+  four (the spaces aren't part of it). The length is what protects a copy of the file left behind (Files'
+  Downloads folder usually syncs to iCloud): at 2,048 MAC rounds, one RTX 4090 (about 22 billion SHA-256 a
+  second) tries roughly 10 million passwords a second, so trying them all takes about 30 years. Generated with
+  `secrets`, never stored or logged. The phone page says to delete the downloaded files after importing.
+  (0.2.7 changed it from 20 characters, which were hard to type, to 12 digits. That overlooked the MAC: 12 digits
+  take about a day, not a year.)
+- Rejected: making the file with the `openssl` command, whose `-iter` also raises the MAC rounds. It adds a
+  dependency, and a high MAC round count hasn't been tested on iOS; longer passwords need neither.
 - A bare `.p12` can't be offered to the app: iOS Safari recognises PKCS#12 by its contents and always opens it
   as a configuration profile (tested: `application/x-pkcs12`, `application/octet-stream`, and a `.pfx` name).
   Only a zip lands in Files.

@@ -1,5 +1,6 @@
 """Certificates and .p12 files, checked with the OpenSSL command line and a real TLS handshake."""
 
+import re
 import shutil
 import socket
 import ssl
@@ -70,12 +71,12 @@ def test_rejects_unsupported_ca_keys():
 
 def test_password_shape():
     pws = {crypto.generate_password() for _ in range(50)}
-    assert all(len(pw) == 12 and pw.isdigit() for pw in pws)
+    assert all(len(pw) == 16 and pw.isdigit() for pw in pws)
     assert len(pws) == 50
     assert any(pw.startswith("0") for pw in (crypto.generate_password() for _ in range(2000)))  # zero-padded
 
 
-def test_p12_uses_slow_kdf(p384_ca):
+def test_p12_opens_with_its_password(p384_ca):
     ca_key, ca = p384_ca
     key, cert = crypto.issue_device(ca, ca_key, "Phone", 30)
     pw = crypto.generate_password()
@@ -84,7 +85,6 @@ def test_p12_uses_slow_kdf(p384_ca):
     p12 = crypto.build_p12(key, cert, "Phone", pw)
     loaded = pkcs12.load_key_and_certificates(p12, pw.encode())
     assert loaded[1] == cert
-    assert crypto.P12_KDF_ROUNDS >= 1_000_000
 
 
 @needs_openssl
@@ -99,7 +99,13 @@ def test_p12_format_matches_openssl3_defaults(p384_ca, tmp_path):
     info = out.stdout + out.stderr
     assert "MAC: sha256" in info
     assert "AES-256-CBC" in info and "PBKDF2" in info
-    assert f"Iteration {crypto.P12_KDF_ROUNDS}" in info
+    assert info.count(f"PBKDF2, AES-256-CBC, Iteration {crypto.P12_KDF_ROUNDS},") == 2  # certificate and key
+    # The MAC alone can test a password, so its rounds and the password's length decide how long guessing takes:
+    # at least 10 years for all of them at 22 billion SHA-256 a second (one RTX 4090).
+    mac_rounds = int(re.search(r"MAC: sha256, Iteration (\d+)", info)[1])
+    assert 10**crypto.PASSWORD_DIGITS * mac_rounds / 22e9 > 10 * 365 * 86400
+    # The encryption mustn't be the quicker way in: a PBKDF2 round costs two SHA-256, a MAC round one.
+    assert 2 * crypto.P12_KDF_ROUNDS > mac_rounds
     assert "friendlyName: Sam's iPhone" in info
     assert openssl("pkcs12", "-in", str(p12), "-noout", "-passin", "pass:wrong-password").returncode != 0
 

@@ -3,6 +3,7 @@ from unittest import mock
 import pytest
 from aiohttp.test_utils import make_mocked_request
 
+from link_mtls.crypto import PASSWORD_DIGITS
 from link_mtls.downloads import TTL_SECONDS, DownloadStore, is_private_address, lan_only, make_lan_app
 
 
@@ -91,6 +92,7 @@ async def test_lan_app_flow(aiohttp_client):
     assert page.status == 200
     text = await page.text()
     assert "Alex&#x27;s &lt;iPhone&gt;" in text and "<iPhone>" not in text
+    assert text.count(f"{PASSWORD_DIGITS}-digit") == 2
 
     head = await client.head(f"/d/{token}/profile")
     assert head.status == 405  # a HEAD must not use up the download

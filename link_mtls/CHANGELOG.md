@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.13
+
+- Certificate files open faster, which should help most on phones. Their encryption is back to 2,048 rounds of
+  key derivation (OpenSSL's default, and what this add-on used before 0.2.7) from 2,000,000. A copied file is
+  no easier to crack, because the extra rounds never covered its integrity check, which is the quicker way to
+  test a password. The 16-digit password is what protects the file: still about 30 years on one high-end
+  graphics card.
+- Certificates you've already issued keep working.
+
+## 0.2.12
+
+- Certificate passwords are 16 digits (four groups of four) instead of 12. The 0.2.7 note below was wrong: the
+  slower key derivation covers the file's encryption but not its integrity check, so a copied file with a
+  12-digit password could be cracked in about a day on one high-end graphics card. With 16 digits it takes about
+  30 years.
+- Certificates you've already issued keep working. Delete any downloaded `.p12` and `.zip` files still in Files,
+  iCloud or Downloads, including from Recently Deleted.
+
 ## 0.2.11
 
 - The expiry sensors come back within a minute after Home Assistant restarts (it used to take up to 10).

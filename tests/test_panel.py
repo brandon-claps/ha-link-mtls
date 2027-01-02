@@ -79,6 +79,7 @@ async def test_full_flow(panel, manager, fake_ha, tmp_path, aiohttp_client):
     res = v["result"]["issued"][0]
     assert res["url"].startswith("http://192.168.1.10:8765/d/") and res["qr_svg"].startswith("<svg")
     password = res["password"]
+    assert f"type the {len(password)} digits" in await (await panel.get("/", headers=ADMIN)).text()
     # The job result (with the password) is handed out once only.
     job_again = await panel.get(f"/api/jobs/{v['id']}", headers=ADMIN)
     assert job_again.status == 404
